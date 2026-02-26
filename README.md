@@ -1,3 +1,31 @@
+nvm use 20
+
+For iOS Simulator
+Terminal 1 — Start Metro (keep open):
+nvm use 20
+cd /Users/ascendeum/Documents/mk/project/MediaManager
+npx react-native start --reset-cache
+
+Terminal 2 — Build and launch on Simulator:
+nvm use 20
+cd /Users/ascendeum/Documents/mk/project/MediaManager
+npx react-native run-ios --simulator="iPhone 16"
+
+
+For Physical iPhone
+Terminal 1 — Start Metro (keep open):
+nvm use 20
+cd /Users/ascendeum/Documents/mk/project/MediaManager
+npx react-native start --reset-cache
+
+open xcode
+open ios/MediaManager.xcworkspace
+
+Select MediaManager target > Signing & Capabilities > pick your Team
+In the top toolbar, select your iPhone (not a simulator)
+Press Cmd + R to build and run
+
+
 This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
 
 # Getting Started
