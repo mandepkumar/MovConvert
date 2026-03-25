@@ -245,7 +245,7 @@ const GalleryScreen = ({ navigation }) => {
 
             <View style={styles.header}>
                 <View>
-                    <Text style={typography.h1}>Media</Text>
+                    <Text style={typography.h1}>MovConvert</Text>
                     {selectionMode && selectedIds.size > 0 && (
                         <Text style={styles.selectionCount}>
                             {selectedIds.size} selected

@@ -71,7 +71,11 @@ const SplashScreen = ({ onFinish }) => {
                     styles.logoWrap,
                     { opacity: logoOpacity, transform: [{ scale: logoScale }] },
                 ]}>
-                <Image source={appLogo} style={styles.logoImage} resizeMode="contain" />
+                <Image
+                    source={appLogo}
+                    style={styles.logoImage}
+                    resizeMode="cover"
+                />
             </Animated.View>
 
             <Animated.Text
@@ -79,7 +83,7 @@ const SplashScreen = ({ onFinish }) => {
                     styles.title,
                     { opacity: titleOpacity, transform: [{ translateY: titleTranslateY }] },
                 ]}>
-                MediaManager
+                MovConvert
             </Animated.Text>
 
             <Animated.Text style={[styles.tagline, { opacity: taglineOpacity }]}>
@@ -98,17 +102,21 @@ const styles = StyleSheet.create({
     },
     glowCircle: {
         position: 'absolute',
-        width: 240,
-        height: 240,
-        borderRadius: 120,
+        width: 200,
+        height: 200,
+        borderRadius: 100,
         backgroundColor: colors.accentGlow,
     },
     logoWrap: {
         marginBottom: 28,
+        width: 120,
+        height: 120,
+        borderRadius: 28,
+        overflow: 'hidden',
     },
     logoImage: {
-        width: 140,
-        height: 140,
+        width: 120,
+        height: 120,
     },
     title: {
         fontSize: 32,

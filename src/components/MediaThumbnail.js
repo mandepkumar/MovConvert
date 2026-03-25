@@ -14,14 +14,46 @@ const COLUMNS = 3;
 const GAP = 1.5;
 const TILE_SIZE = (width - GAP * (COLUMNS + 1)) / COLUMNS;
 
+const EXT_COLORS = {
+    mov: '#D4764E',
+    mp4: '#4CAF80',
+    avi: '#5C9BD4',
+    mkv: '#D45C8A',
+    wmv: '#8A5CD4',
+    flv: '#D4C35C',
+    webm: '#5CD4B8',
+    m4v: '#6BAF4C',
+    '3gp': '#AF834C',
+    hevc: '#4C7AAF',
+    jpg: '#4CAFCF',
+    jpeg: '#4CAFCF',
+    png: '#7BCF4C',
+    heic: '#CF7B4C',
+    heif: '#CF7B4C',
+    gif: '#CF4C9A',
+    bmp: '#9A9A9A',
+    tiff: '#9ACF4C',
+    webp: '#4CCF7B',
+    raw: '#8A8A8A',
+};
+
+const getFileExt = (filename, uri) => {
+    const fn = (filename || '').toLowerCase();
+    const u = (uri || '').toLowerCase();
+    const fromName = fn.split('.').pop();
+    const fromUri = u.split('.').pop()?.split('?')[0];
+    return fromName && fromName !== fn ? fromName : (fromUri || '');
+};
+
 const MediaThumbnail = ({ item, isSelected, isSelectionMode, onPress, onLongPress, onPlay }) => {
     const isVideo = item.node.type && item.node.type.startsWith('video');
+    const isImage = item.node.type && item.node.type.startsWith('image');
     const duration = item.node.image?.playableDuration;
 
-    const filename = (item.node.image?.filename || '').toLowerCase();
-    const uriLower = (item.node.image?.uri || '').toLowerCase();
-    const isMov = filename.endsWith('.mov') || uriLower.endsWith('.mov');
-    const isMp4 = filename.endsWith('.mp4') || uriLower.endsWith('.mp4');
+    const filename = item.node.image?.filename || '';
+    const uri = item.node.image?.uri || '';
+    const ext = getFileExt(filename, uri);
+    const extColor = EXT_COLORS[ext] || (isVideo ? '#7B5EA7' : '#5C9BD4');
 
     const formatDuration = useCallback(secs => {
         if (!secs) return '';
@@ -51,17 +83,11 @@ const MediaThumbnail = ({ item, isSelected, isSelectionMode, onPress, onLongPres
                 </View>
             )}
 
-            {isMov && (
-                <View style={styles.movBadge}>
-                    <Text style={styles.movText}>MOV</Text>
+            {ext ? (
+                <View style={[styles.extBadge, { backgroundColor: extColor }]}>
+                    <Text style={styles.extText}>{ext.toUpperCase()}</Text>
                 </View>
-            )}
-
-            {isMp4 && !isMov && (
-                <View style={styles.mp4Badge}>
-                    <Text style={styles.mp4Text}>MP4</Text>
-                </View>
-            )}
+            ) : null}
 
             {isSelectionMode && (
                 <View
@@ -130,31 +156,15 @@ const styles = StyleSheet.create({
         fontSize: 10,
         fontWeight: '700',
     },
-    movBadge: {
+    extBadge: {
         position: 'absolute',
         top: 5,
         right: 5,
-        backgroundColor: colors.movBadge,
         borderRadius: 4,
         paddingHorizontal: 5,
         paddingVertical: 2,
     },
-    movText: {
-        color: '#FFF',
-        fontSize: 9,
-        fontWeight: '800',
-        letterSpacing: 0.5,
-    },
-    mp4Badge: {
-        position: 'absolute',
-        top: 5,
-        right: 5,
-        backgroundColor: colors.success,
-        borderRadius: 4,
-        paddingHorizontal: 5,
-        paddingVertical: 2,
-    },
-    mp4Text: {
+    extText: {
         color: '#FFF',
         fontSize: 9,
         fontWeight: '800',

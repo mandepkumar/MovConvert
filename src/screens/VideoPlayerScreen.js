@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
     View,
     StyleSheet,
@@ -9,222 +9,18 @@ import {
     Alert,
     Platform,
 } from 'react-native';
-import { VideoView, useVideoPlayer } from 'react-native-video';
+import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Slider from '@react-native-community/slider';
 import RNFS from 'react-native-fs';
 import { colors, spacing, radius } from '../theme';
 
-const Player = ({ videoUri, filename, isMovFile, originalUri, navigation }) => {
-    const insets = useSafeAreaInsets();
-
-    const [paused, setPaused] = useState(false);
-    const [duration, setDuration] = useState(0);
-    const [currentTime, setCurrentTime] = useState(0);
-    const [loading, setLoading] = useState(true);
-    const [controlsVisible, setControlsVisible] = useState(true);
-    const controlsTimer = React.useRef(null);
-    const [muted, setMuted] = useState(false);
-    const progressInterval = React.useRef(null);
-
-    const player = useVideoPlayer(videoUri, p => {
-        p.loop = false;
-    });
-
-    useEffect(() => {
-        if (!player) return;
-
-        const onStatusChange = player.addEventListener('onStatusChange', (status) => {
-            if (status === 'readyToPlay') {
-                try {
-                    setDuration(player.duration);
-                } catch (_) {}
-                setLoading(false);
-            }
-        });
-
-        const onEnd = player.addEventListener('onEnd', () => {
-            setPaused(true);
-            try { player.pause(); } catch (_) {}
-        });
-
-        const onError = player.addEventListener('onError', (err) => {
-            console.error('[VideoPlayer] Error:', err);
-            setLoading(false);
-            Alert.alert('Playback Error', 'Cannot play this file.');
-        });
-
-        return () => {
-            onStatusChange.remove();
-            onEnd.remove();
-            onError.remove();
-        };
-    }, [player]);
-
-    useEffect(() => {
-        if (!player) return;
-
-        progressInterval.current = setInterval(() => {
-            try {
-                const t = player.currentTime;
-                const d = player.duration;
-                if (t >= 0) setCurrentTime(t);
-                if (d > 0 && duration === 0) setDuration(d);
-            } catch (_) {}
-        }, 250);
-
-        return () => {
-            if (progressInterval.current) clearInterval(progressInterval.current);
-        };
-    }, [player, duration]);
-
-    useEffect(() => {
-        if (!player) return;
-        try { player.muted = muted; } catch (_) {}
-    }, [muted, player]);
-
-    const formatTime = useCallback(secs => {
-        if (!secs || secs < 0) return '0:00';
-        const m = Math.floor(secs / 60);
-        const s = Math.floor(secs % 60);
-        return `${m}:${s.toString().padStart(2, '0')}`;
-    }, []);
-
-    const showControlsTemporarily = useCallback(() => {
-        setControlsVisible(true);
-        if (controlsTimer.current) clearTimeout(controlsTimer.current);
-        controlsTimer.current = setTimeout(() => {
-            if (!paused) setControlsVisible(false);
-        }, 3000);
-    }, [paused]);
-
-    const handleSliderChange = useCallback(value => {
-        if (player) {
-            try { player.seekTo(value); } catch (_) {}
-            setCurrentTime(value);
-        }
-        showControlsTemporarily();
-    }, [player, showControlsTemporarily]);
-
-    const skipSeconds = useCallback(secs => {
-        if (player) {
-            try { player.seekBy(secs); } catch (_) {}
-            setCurrentTime(prev => Math.max(0, Math.min(duration, prev + secs)));
-        }
-        showControlsTemporarily();
-    }, [player, duration, showControlsTemporarily]);
-
-    const togglePlayPause = useCallback(() => {
-        if (!player) return;
-        try {
-            if (paused) {
-                player.play();
-                setPaused(false);
-            } else {
-                player.pause();
-                setPaused(true);
-            }
-        } catch (_) {}
-        showControlsTemporarily();
-    }, [player, paused, showControlsTemporarily]);
-
-    return (
-        <View style={styles.root}>
-            <StatusBar hidden />
-            <TouchableOpacity
-                activeOpacity={1}
-                style={StyleSheet.absoluteFill}
-                onPress={showControlsTemporarily}>
-
-                <VideoView
-                    player={player}
-                    style={styles.video}
-                    resizeMode="contain"
-                />
-
-                {loading && (
-                    <View style={styles.loaderOverlay}>
-                        <ActivityIndicator size="large" color={colors.accent} />
-                    </View>
-                )}
-
-                {controlsVisible && (
-                    <View style={styles.controlsWrapper}>
-                        <View style={[styles.topBar, { paddingTop: insets.top || 16 }]}>
-                            <TouchableOpacity
-                                style={styles.topIconBtn}
-                                onPress={() => navigation.goBack()}>
-                                <Text style={styles.backArrow}>←</Text>
-                            </TouchableOpacity>
-
-                            <Text style={styles.filename} numberOfLines={1}>
-                                {filename}
-                            </Text>
-
-                            <TouchableOpacity
-                                style={styles.topIconBtn}
-                                onPress={() => setMuted(m => !m)}>
-                                <Text style={styles.muteIcon}>{muted ? '🔇' : '🔊'}</Text>
-                            </TouchableOpacity>
-
-                            {isMovFile && (
-                                <TouchableOpacity
-                                    style={styles.convertChip}
-                                    onPress={() => navigation.navigate('Convert', {
-                                        items: [{ node: { image: { uri: originalUri, filename }, type: 'video/mov' } }],
-                                    })}>
-                                    <Text style={styles.convertChipText}>Convert to MP4</Text>
-                                </TouchableOpacity>
-                            )}
-                        </View>
-
-                        <View style={styles.centerControls}>
-                            <TouchableOpacity
-                                style={styles.skipBtn}
-                                onPress={() => skipSeconds(-10)}>
-                                <Text style={styles.skipText}>-10s</Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={styles.playPauseBtn}
-                                onPress={togglePlayPause}>
-                                <Text style={styles.playPauseIcon}>
-                                    {paused ? '▶' : '⏸'}
-                                </Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={styles.skipBtn}
-                                onPress={() => skipSeconds(10)}>
-                                <Text style={styles.skipText}>+10s</Text>
-                            </TouchableOpacity>
-                        </View>
-
-                        <View style={[styles.bottomBar, { paddingBottom: insets.bottom || 16 }]}>
-                            <Text style={styles.timeText}>{formatTime(currentTime)}</Text>
-                            <Slider
-                                style={styles.slider}
-                                minimumValue={0}
-                                maximumValue={duration || 1}
-                                value={currentTime}
-                                onValueChange={handleSliderChange}
-                                minimumTrackTintColor={colors.accent}
-                                maximumTrackTintColor="rgba(255,255,255,0.2)"
-                                thumbTintColor={colors.accentLight}
-                            />
-                            <Text style={styles.timeText}>{formatTime(duration)}</Text>
-                        </View>
-                    </View>
-                )}
-            </TouchableOpacity>
-        </View>
-    );
-};
-
 const VideoPlayerScreen = ({ route, navigation }) => {
     const { uri } = route.params;
+    const insets = useSafeAreaInsets();
     const [resolvedUri, setResolvedUri] = useState(null);
-    const tempFilePath = React.useRef(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(false);
+    const tempFilePath = useRef(null);
 
     const filename = uri.split('/').pop();
     const isMovFile = filename?.toLowerCase().endsWith('.mov') ||
@@ -234,24 +30,27 @@ const VideoPlayerScreen = ({ route, navigation }) => {
         let cancelled = false;
 
         const resolve = async () => {
-            if (Platform.OS === 'ios' && uri.startsWith('ph://')) {
-                try {
-                    const dest = `${RNFS.CachesDirectoryPath}/playback_${Date.now()}_${(filename || 'video.mov').replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+            try {
+                if (Platform.OS === 'ios' && uri.startsWith('ph://')) {
+                    const ext = filename?.split('.').pop()?.toLowerCase() || 'mov';
+                    const safeName = `playback_${Date.now()}.${ext}`;
+                    const dest = `${RNFS.CachesDirectoryPath}/${safeName}`;
                     await RNFS.copyAssetsVideoIOS(uri, dest);
+                    const exists = await RNFS.exists(dest);
+                    if (!exists) throw new Error('Copy failed');
                     tempFilePath.current = dest;
                     if (!cancelled) setResolvedUri('file://' + dest);
-                } catch (err) {
-                    console.error('[VideoPlayer] Failed to copy ph:// asset:', err);
-                    if (!cancelled) {
-                        Alert.alert('Error', 'Could not load this video.');
-                        navigation.goBack();
-                    }
+                } else {
+                    const resolved = uri.startsWith('file://') || uri.startsWith('http')
+                        ? uri
+                        : 'file://' + uri;
+                    if (!cancelled) setResolvedUri(resolved);
                 }
-            } else {
-                const resolved = uri.startsWith('file://') || uri.startsWith('http')
-                    ? uri
-                    : 'file://' + uri;
-                if (!cancelled) setResolvedUri(resolved);
+            } catch (err) {
+                console.error('[VideoPlayer] Resolve failed:', err);
+                if (!cancelled) setError(true);
+            } finally {
+                if (!cancelled) setLoading(false);
             }
         };
 
@@ -263,13 +62,55 @@ const VideoPlayerScreen = ({ route, navigation }) => {
                 RNFS.unlink(tempFilePath.current).catch(() => {});
             }
         };
-    }, [uri, filename, navigation]);
+    }, [uri, filename]);
 
-    if (!resolvedUri) {
+    const videoHtml = resolvedUri ? `
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
+  video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #000;
+  }
+</style>
+</head>
+<body>
+<video
+  src="${resolvedUri}"
+  controls
+  autoplay
+  playsinline
+  webkit-playsinline
+></video>
+</body>
+</html>` : '';
+
+    if (error) {
         return (
             <View style={styles.root}>
                 <StatusBar hidden />
-                <View style={styles.loaderOverlay}>
+                <View style={styles.centerWrap}>
+                    <Text style={styles.errorIcon}>⚠️</Text>
+                    <Text style={styles.errorText}>Could not load this video</Text>
+                    <TouchableOpacity style={styles.errorBtn} onPress={() => navigation.goBack()}>
+                        <Text style={styles.errorBtnText}>Go Back</Text>
+                    </TouchableOpacity>
+                </View>
+            </View>
+        );
+    }
+
+    if (loading || !resolvedUri) {
+        return (
+            <View style={styles.root}>
+                <StatusBar hidden />
+                <View style={styles.centerWrap}>
                     <ActivityIndicator size="large" color={colors.accent} />
                     <Text style={styles.loadingText}>Preparing video...</Text>
                 </View>
@@ -278,13 +119,46 @@ const VideoPlayerScreen = ({ route, navigation }) => {
     }
 
     return (
-        <Player
-            videoUri={resolvedUri}
-            filename={filename}
-            isMovFile={isMovFile}
-            originalUri={uri}
-            navigation={navigation}
-        />
+        <View style={styles.root}>
+            <StatusBar hidden />
+
+            <View style={[styles.topBar, { paddingTop: insets.top || 16 }]}>
+                <TouchableOpacity
+                    style={styles.topIconBtn}
+                    onPress={() => navigation.goBack()}>
+                    <Text style={styles.backArrow}>←</Text>
+                </TouchableOpacity>
+
+                <Text style={styles.filename} numberOfLines={1}>
+                    {filename}
+                </Text>
+
+                {isMovFile && (
+                    <TouchableOpacity
+                        style={styles.convertChip}
+                        onPress={() => navigation.navigate('Convert', {
+                            items: [{ node: { image: { uri, filename }, type: 'video/mov' } }],
+                        })}>
+                        <Text style={styles.convertChipText}>Convert to MP4</Text>
+                    </TouchableOpacity>
+                )}
+            </View>
+
+            <WebView
+                source={{ html: videoHtml }}
+                style={styles.webview}
+                allowsInlineMediaPlayback={true}
+                mediaPlaybackRequiresUserAction={false}
+                allowsFullscreenVideo={true}
+                javaScriptEnabled={true}
+                scrollEnabled={false}
+                bounces={false}
+                originWhitelist={['*']}
+                allowFileAccess={true}
+                allowFileAccessFromFileURLs={true}
+                allowUniversalAccessFromFileURLs={true}
+            />
+        </View>
     );
 };
 
@@ -293,24 +167,40 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: '#000',
     },
-    video: {
+    webview: {
         flex: 1,
+        backgroundColor: '#000',
     },
-    loaderOverlay: {
-        ...StyleSheet.absoluteFillObject,
+    centerWrap: {
+        flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
-        backgroundColor: 'rgba(0,0,0,0.6)',
         gap: 12,
     },
     loadingText: {
         color: 'rgba(255,255,255,0.6)',
         fontSize: 13,
     },
-    controlsWrapper: {
-        ...StyleSheet.absoluteFillObject,
-        justifyContent: 'space-between',
-        backgroundColor: 'rgba(0,0,0,0.4)',
+    errorIcon: {
+        fontSize: 48,
+        marginBottom: 8,
+    },
+    errorText: {
+        color: colors.text,
+        fontSize: 16,
+        fontWeight: '600',
+    },
+    errorBtn: {
+        marginTop: 16,
+        backgroundColor: colors.accent,
+        paddingHorizontal: 24,
+        paddingVertical: 12,
+        borderRadius: radius.md,
+    },
+    errorBtnText: {
+        color: '#FFF',
+        fontSize: 14,
+        fontWeight: '700',
     },
     topBar: {
         flexDirection: 'row',
@@ -318,12 +208,14 @@ const styles = StyleSheet.create({
         paddingHorizontal: spacing.md,
         paddingBottom: spacing.sm,
         gap: spacing.sm,
+        backgroundColor: 'rgba(0,0,0,0.8)',
+        zIndex: 10,
     },
     topIconBtn: {
         width: 38,
         height: 38,
         borderRadius: 19,
-        backgroundColor: 'rgba(0,0,0,0.4)',
+        backgroundColor: 'rgba(255,255,255,0.12)',
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -338,9 +230,6 @@ const styles = StyleSheet.create({
         fontWeight: '500',
         flex: 1,
     },
-    muteIcon: {
-        fontSize: 18,
-    },
     convertChip: {
         backgroundColor: colors.movBadge,
         borderRadius: radius.full,
@@ -351,57 +240,6 @@ const styles = StyleSheet.create({
         color: '#FFF',
         fontSize: 12,
         fontWeight: '700',
-    },
-    centerControls: {
-        flexDirection: 'row',
-        justifyContent: 'center',
-        alignItems: 'center',
-        gap: spacing.xl,
-    },
-    playPauseBtn: {
-        width: 68,
-        height: 68,
-        borderRadius: 34,
-        backgroundColor: 'rgba(123,94,167,0.85)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        shadowColor: colors.accent,
-        shadowOffset: { width: 0, height: 0 },
-        shadowOpacity: 0.4,
-        shadowRadius: 12,
-        elevation: 6,
-    },
-    playPauseIcon: {
-        color: '#FFF',
-        fontSize: 24,
-    },
-    skipBtn: {
-        paddingHorizontal: 14,
-        paddingVertical: 8,
-        borderRadius: radius.full,
-        backgroundColor: 'rgba(255,255,255,0.12)',
-    },
-    skipText: {
-        color: '#FFF',
-        fontSize: 14,
-        fontWeight: '600',
-    },
-    bottomBar: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: spacing.md,
-        gap: spacing.xs,
-    },
-    slider: {
-        flex: 1,
-        height: 40,
-    },
-    timeText: {
-        color: 'rgba(255,255,255,0.8)',
-        fontSize: 12,
-        fontWeight: '600',
-        minWidth: 38,
-        textAlign: 'center',
     },
 });
 
